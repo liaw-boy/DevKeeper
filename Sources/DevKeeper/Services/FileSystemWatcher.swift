@@ -13,8 +13,8 @@ public final class FileSystemWatcher: @unchecked Sendable {
         stopWatching()
         
         let home = FileManager.default.homeDirectoryForCurrentUser.path
+        // Not /Applications: app installs/updates there are frequent and unrelated to dev packages.
         let pathsToWatch = [
-            "/Applications",
             "\(home)/Applications",
             "/opt/homebrew/Cellar",
             "/opt/homebrew/Caskroom",

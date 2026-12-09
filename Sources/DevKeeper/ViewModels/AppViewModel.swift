@@ -152,7 +152,7 @@ public final class AppViewModel: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self = self, !self.isActionRunning else { return }
                 self.appendLog("偵測到系統目錄變更，自動重新整理套件狀態...")
-                await self.scanAll()
+                await self.scanAll(includeSecurityAudit: false)
             }
         }
     }
@@ -225,7 +225,8 @@ public final class AppViewModel: ObservableObject {
         )
     }
     
-    public func scanAll() async {
+    /// `includeSecurityAudit: false` skips the OSV network audit (used for file-change rescans).
+    public func scanAll(includeSecurityAudit: Bool = true) async {
         guard !isScanning else { return }
         isScanning = true
         defer { isScanning = false }
@@ -244,7 +245,7 @@ public final class AppViewModel: ObservableObject {
         self.lastScanDate = Date()
         appendLog("掃描完成。發現 \(totalOutdatedCount) 個待更新項目。")
         
-        if Self.boolSetting("enableSecurityAudit") {
+        if includeSecurityAudit, Self.boolSetting("enableSecurityAudit") {
             Task { await self.scanSecurityAudit() }
         }
     }
