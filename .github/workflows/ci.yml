@@ -9,7 +9,7 @@ jobs:
     name: macOS (app + CLI + tests)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Swift version
         run: swift --version
       - name: Build
@@ -30,7 +30,7 @@ jobs:
         image: ["swift:5.10-jammy", "swift:6.0-noble"]
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Swift version
         run: swift --version
       # The SwiftUI app is macOS-only; build just the shared core and the command-line tool.
@@ -77,7 +77,7 @@ jobs:
     # Built on jammy (glibc 2.35) so the binary also runs on Ubuntu 22.04 and newer; a noble build needs glibc 2.38.
     container: swift:6.0-jammy
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build static CLI
         run: swift build -c release --product devkeeper-cli --static-swift-stdlib
       - name: Package
@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-22.04
     needs: linux-release-binary
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
