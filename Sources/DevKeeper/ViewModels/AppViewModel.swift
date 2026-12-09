@@ -252,21 +252,28 @@ public final class AppViewModel: ObservableObject {
     
     public func scanAITools() async {
         let defaultList = AIToolService.shared.defaultAITools()
-        var updatedList: [AIToolItem] = []
-        
-        for var tool in defaultList {
-            let local = await AIToolService.shared.detectLocalTool(item: tool)
-            tool.isInstalled = local.isInstalled
-            tool.currentVersion = local.version
-            tool.binaryPath = local.binaryPath
-            
-            if let latest = await AIToolService.shared.fetchLatestVersion(for: tool.command) {
-                tool.latestVersion = latest
-            } else if local.isInstalled {
-                tool.latestVersion = local.version
+        // Tools are independent, so check them in parallel; results keep the default order.
+        let updatedList = await withTaskGroup(of: (Int, AIToolItem).self) { group in
+            for (index, item) in defaultList.enumerated() {
+                group.addTask {
+                    var tool = item
+                    let local = await AIToolService.shared.detectLocalTool(item: tool)
+                    tool.isInstalled = local.isInstalled
+                    tool.currentVersion = local.version
+                    tool.binaryPath = local.binaryPath
+                    
+                    if let latest = await AIToolService.shared.fetchLatestVersion(for: tool.command) {
+                        tool.latestVersion = latest
+                    } else if local.isInstalled {
+                        tool.latestVersion = local.version
+                    }
+                    tool.lastChecked = Date()
+                    return (index, tool)
+                }
             }
-            tool.lastChecked = Date()
-            updatedList.append(tool)
+            var results: [(Int, AIToolItem)] = []
+            for await result in group { results.append(result) }
+            return results.sorted { $0.0 < $1.0 }.map(\.1)
         }
         
         self.aiTools = updatedList
