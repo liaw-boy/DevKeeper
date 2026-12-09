@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Glibc)
+import Glibc
+#endif
 
 public final class ShellExecutor: @unchecked Sendable {
     public static let shared = ShellExecutor()
@@ -55,8 +58,11 @@ public final class ShellExecutor: @unchecked Sendable {
         return customPaths.joined(separator: ":")
     }
     
-    public func run(command: String) async throws -> String {
-        return try await withCheckedThrowingContinuation { continuation in
+    /// Runs `command` through the shell. After `timeout` seconds the process is terminated
+    /// (SIGKILL 5 s later if still alive) and the call throws, so a hung tool can't stall callers.
+    public func run(command: String, timeout: TimeInterval = 120) async throws -> String {
+        return try await withCheckedThrowingContinuation { (rawContinuation: CheckedContinuation<String, Error>) in
+            let continuation = ResumeOnce(rawContinuation)
             DispatchQueue.global(qos: .userInitiated).async {
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: Self.shellPath)
@@ -76,6 +82,17 @@ public final class ShellExecutor: @unchecked Sendable {
                 
                 do {
                     try process.run()
+                    // shortcut: only the shell itself is signalled; a grandchild holding the pipe keeps the
+                    // reader thread below blocked until it exits, but the caller is released right away.
+                    DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+                        guard process.isRunning else { return }
+                        process.terminate()
+                        continuation.resume(throwing: NSError(domain: "ShellExecutor", code: -1, userInfo: [
+                            NSLocalizedDescriptionKey: "指令逾時（\(Int(timeout)) 秒）已中止：\(command)"]))
+                        DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
+                            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                        }
+                    }
                     // Drain stderr concurrently so a chatty child cannot fill the pipe and deadlock.
                     let errorBox = DataBox()
                     let errorGroup = DispatchGroup()
@@ -156,4 +173,22 @@ public final class ShellExecutor: @unchecked Sendable {
 
 private final class DataBox: @unchecked Sendable {
     var data = Data()
+}
+
+/// Lets the timeout and the normal exit race; whichever comes first resumes, the other is ignored.
+private final class ResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<String, Error>?
+
+    init(_ continuation: CheckedContinuation<String, Error>) { self.continuation = continuation }
+
+    func resume(returning value: String) { take()?.resume(returning: value) }
+    func resume(throwing error: Error) { take()?.resume(throwing: error) }
+
+    private func take() -> CheckedContinuation<String, Error>? {
+        lock.lock(); defer { lock.unlock() }
+        let c = continuation
+        continuation = nil
+        return c
+    }
 }

@@ -228,6 +228,7 @@ public final class AppViewModel: ObservableObject {
     public func scanAll() async {
         guard !isScanning else { return }
         isScanning = true
+        defer { isScanning = false }
         appendLog("開始掃描系統安裝之所有套件、AI 工具與服務狀態...")
         
         async let aiTask = scanAITools()
@@ -241,7 +242,6 @@ public final class AppViewModel: ObservableObject {
         _ = await (aiTask, npmTask, pyTask, uvTask, brewTask, dbTask, selfUpdateTask)
         
         self.lastScanDate = Date()
-        self.isScanning = false
         appendLog("掃描完成。發現 \(totalOutdatedCount) 個待更新項目。")
         
         if Self.boolSetting("enableSecurityAudit") {
