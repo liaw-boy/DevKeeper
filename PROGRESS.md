@@ -1,6 +1,6 @@
 # 改版進度交接（暫時文件，改版完成後刪除）
 
-分支：`overhaul`（已推送，尚未合併到 `main`）。設計規格見 `DESIGN.md`，專案規則見 `AGENTS.md`，相關專案整理見 `docs/RELATED_PROJECTS.md`。
+`overhaul` 已於 2026-10-29 合併到 `main`；以下只剩未驗證與未做的項目有參考價值。設計規格見 `DESIGN.md`，專案規則見 `AGENTS.md`，相關專案整理見 `docs/RELATED_PROJECTS.md`。
 
 ## 已完成
 
@@ -37,7 +37,7 @@
 
 ## 驗證方式
 
-- 完成標準：`swift build`（無警告）、`swift test`（目前 61 個；`linux-gui` 的 pytest 16 個）、`./bundle.sh` 與 `codesign --verify --deep --strict DevKeeper.app`、`open -n DevKeeper.app` 後 20 秒內無崩潰報告。
+- 完成標準：`swift build`（無警告）、`swift test`（目前 65 個；`linux-gui` 的 pytest 16 個）、`./bundle.sh` 與 `codesign --verify --deep --strict DevKeeper.app`、`open -n DevKeeper.app` 後 20 秒內無崩潰報告。
 - 元件展示頁：`DEVKEEPER_GALLERY=1 .build/debug/DevKeeper`；`DEVKEEPER_GALLERY_SHOW=dropdown|tooltip|longtip|confirm|longmodal|modaldropdown` 直接打開浮層。
 - 開發輔助環境變數：`DEVKEEPER_TAB=<頁面中文名>` 直接開某頁、`DEVKEEPER_OPEN=install|detail` 開啟面板、`DEVKEEPER_SHOW_MENU_PANEL=1` 啟動後打開選單列面板。
 - 截圖只截 DevKeeper 視窗：用 `CGWindowListCopyWindowInfo` 依 PID 找視窗編號，再 `screencapture -l <id> -o -x 檔案`；選單列面板用它自己的區域（`-R`）。不要全螢幕截圖。

@@ -125,6 +125,7 @@ devkeeper-cli fix --yes
 | `0` | 沒有待處理項目 |
 | `1` | `audit` 發現弱點 |
 | `2` | `fix` 後仍有無法修復的項目 |
+| `3` | `audit` 有部分查詢失敗，結果不完整 |
 | `64` | 指令或參數錯誤 |
 
 > **`fix --yes` 會真的更新、搬移或移除套件。** Python 套件會升到「最低的安全版本」（`==`），不會一路升到最新版。更新前後各跑一次 `pip check`（uv 環境用 `uv pip check`），如果更新讓其他套件的版本限制不成立，會自動還原為原本的版本，並列出是哪個套件的限制。每次修復的前後版本都記錄在 `~/Library/Application Support/DevKeeper/fix-history.jsonl`（Linux 為 `~/.local/share/DevKeeper/`）。
@@ -174,7 +175,7 @@ devkeeper-cli fix --yes
 ### 介面
 
 - 遵循 macOS Human Interface Guidelines，介面沒有 Emoji，圖示全部使用 SF Symbols。
-- 使用系統強調色與原生毛玻璃材質。
+- 使用自訂的固定強調色與元件，規範見 `DESIGN.md`。
 
 ---
 

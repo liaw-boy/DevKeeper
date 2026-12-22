@@ -1,15 +1,18 @@
 #!/bin/zsh
-set -e
+set -euo pipefail
 cd "$(dirname "$0")"
 
 echo "1. 正在以 Release 最佳化模式編譯 DevKeeper..."
-swift build -c release
+# Remap source paths so this Mac's home folder never ends up in the shipped binary.
+swift build -c release -Xswiftc -file-prefix-map -Xswiftc "$PWD/=./"
 
 APP="DevKeeper.app"
 rm -rf "$APP" DevKeeper.dmg
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp .build/release/DevKeeper "$APP/Contents/MacOS/DevKeeper"
+# Debug symbol maps still name the object files' absolute paths: strip them.
+strip -S -x "$APP/Contents/MacOS/DevKeeper"
 
 echo "2. 正在生成符合 Apple HIG 原生風格之應用程式圖示 (AppIcon.icns)..."
 ICONSET=$(mktemp -d)/AppIcon.iconset
@@ -54,6 +57,16 @@ EOF
 
 echo "4. 正在對應用程式進行簽署..."
 codesign --force --deep --sign - "$APP"
+
+# Nothing from this Mac may ship: no home path, user name or local build path.
+for needle in "$HOME" "/Users/" "$(id -un)" "$PWD"; do
+  rc=0
+  grep -r -a -q -F -- "$needle" "$APP" || rc=$?
+  if [[ $rc -ne 1 ]]; then  # 0 = found, 2 = could not read everything
+    echo "error: the app contains a personal path or user name, or could not be checked; not packaging it" >&2
+    exit 1
+  fi
+done
 
 echo "5. 正在製作 macOS 原生安裝鏡像檔 (DevKeeper.dmg)..."
 DMG_STAGE=$(mktemp -d)/dmg_stage
