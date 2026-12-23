@@ -6,6 +6,8 @@ public typealias LogSink = @Sendable (String) async -> Void
 public enum FixOutcome: Sendable {
     case fixed
     case failed(String)
+    /// Stopped before changing anything; trying again later is the right answer, not an alternative fix.
+    case notStarted(String)
 }
 
 /// Choosing which interpreter to use for what. Pure functions so the app and the CLI behave the same.
@@ -163,7 +165,7 @@ public enum FixEngine {
         if let checkCommand {
             // Without the "before" state, old conflicts would look new and trigger a wrong rollback.
             guard let before = await DependencyCheck.run(checkCommand) else {
-                return .failed("無法檢查目前的套件相依狀態（逾時或執行失敗），尚未做任何變更，請稍後再試。")
+                return .notStarted("無法檢查目前的套件相依狀態（逾時或執行失敗），尚未做任何變更。請稍後再試；持續發生請手動執行查看原因：\(checkCommand)")
             }
             conflictsBefore = before
         }
@@ -310,7 +312,12 @@ public enum DependencyCheck {
     
     /// nil when the check itself could not run (e.g. it timed out), which is not the same as "no conflicts".
     static func run(_ command: String) async -> Set<String>? {
-        (try? await ShellExecutor.shared.run(command: command)).map { conflicts(in: $0) }
+        guard let output = try? await ShellExecutor.shared.run(command: command) else { return nil }
+        // The exit status can't tell: `pip check` also exits 1 for conflicts and for unsupported platforms.
+        let crashed = output.components(separatedBy: .newlines).contains {
+            $0.hasPrefix("Traceback (most recent call last)") || $0.hasPrefix("error: ")
+        }
+        return crashed ? nil : conflicts(in: output)
     }
 }
 

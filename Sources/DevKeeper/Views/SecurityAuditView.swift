@@ -183,7 +183,7 @@ public struct SecurityAuditView: View {
             if case .incomplete(let failed) = viewModel.auditState {
                 banner(
                     symbol: "exclamationmark.triangle", tint: DK.warning,
-                    title: "另有 \(failed) 個套件查詢失敗",
+                    title: "另有 \(failed) 項查詢失敗",
                     message: "下面的清單可能不完整。",
                     actionTitle: "重新稽核"
                 ) { Task { await viewModel.scanSecurityAudit() } }
@@ -205,8 +205,8 @@ public struct SecurityAuditView: View {
                    message: "完成稽核前不會顯示「沒有弱點」。按「全面稽核」開始比對。")
         case .incomplete(let failed):
             banner(symbol: "exclamationmark.triangle", tint: DK.warning,
-                   title: "稽核不完整：\(failed) 個套件查詢失敗",
-                   message: "可能是網路中斷或查詢被限流，無法確認這些套件是否有弱點。請確認網路後重新稽核。",
+                   title: "稽核不完整：\(failed) 項查詢失敗",
+                   message: "可能是套件清單讀不到、網路中斷或查詢被限流，無法確認是否有弱點。請稍後重新稽核。",
                    actionTitle: "重新稽核") { Task { await viewModel.scanSecurityAudit() } }
         }
     }
@@ -511,8 +511,10 @@ public struct SecurityAuditView: View {
                     .foregroundColor(DK.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: DK.Space.s)
-                DKButton("忽略此風險") { viewModel.ignoreRisk(group: group, environment: target.environment) }
-                    .dkTooltip("這個版本的 Python 裝不到修復版本。忽略後不再列入警告；更新該套件後會自動重新檢查。")
+                if !viewModel.retryableFixes.contains(key) {
+                    DKButton("忽略此風險") { viewModel.ignoreRisk(group: group, environment: target.environment) }
+                        .dkTooltip("這個版本的 Python 裝不到修復版本。忽略後不再列入警告；更新該套件後會自動重新檢查。")
+                }
             }
             .padding(DK.Space.m)
             .background(RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous).fill(DK.surfaceSunken))

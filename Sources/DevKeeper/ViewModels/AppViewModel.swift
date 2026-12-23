@@ -99,6 +99,8 @@ public final class AppViewModel: ObservableObject {
     @Published public var pendingBatch: RemediationBatch? = nil
     /// Reasons why the last fix attempt for a vulnerability group or item did not reach a safe version.
     @Published public var fixFailures: [String: String] = [:]
+    /// Keys in `fixFailures` whose fix never started: worth retrying, not a reason to ignore the risk.
+    @Published public var retryableFixes: Set<String> = []
     @Published public var isFixingAllVulnerabilities: Bool = false
     
     @Published public var systemInfo = SystemInfo()
@@ -589,7 +591,7 @@ public final class AppViewModel: ObservableObject {
         }
         
         if outcome.failed > 0 {
-            appendLog("專案安全稽核未完成：\(url.lastPathComponent) 有 \(outcome.failed) 個套件查詢 OSV 失敗，結果不完整。")
+            appendLog("專案安全稽核未完成：\(url.lastPathComponent) 有 \(outcome.failed) 項查詢失敗（套件清單或 OSV），結果不完整。")
         } else if !outcome.vulnerabilities.isEmpty {
             appendLog("專案安全稽核完成：在 \(url.lastPathComponent) 偵測到 \(outcome.vulnerabilities.count) 個安全性漏洞！")
         } else {
@@ -619,6 +621,14 @@ public final class AppViewModel: ObservableObject {
         )
     }
     
+    /// A new attempt replaces everything the previous one left on the card, including its alternative fix.
+    private func clearFixResult(_ key: String) {
+        fixFailures[key] = nil
+        remediationPlans[key] = nil
+        remediationNotes[key] = nil
+        retryableFixes.remove(key)
+    }
+    
     /// Fixes one package in every environment it is installed in.
     /// Returns true only when every environment actually reached the safe version.
     @discardableResult
@@ -636,11 +646,10 @@ public final class AppViewModel: ObservableObject {
         liveLogOutput = ""
         
         var failedEnvironments: [PythonEnvironmentRef?] = []
+        var notStarted = false
         for (index, target) in targets.enumerated() {
             let key = group.key(for: target.environment)
-            fixFailures[key] = nil
-            remediationPlans[key] = nil
-            remediationNotes[key] = nil
+            clearFixResult(key)
             let place = target.environment?.label ?? "全域"
             guard !target.command.isEmpty else {
                 fixFailures[key] = "這個環境無法自動修復，請手動處理。"
@@ -672,10 +681,16 @@ public final class AppViewModel: ObservableObject {
                 appendLog("套件 \(group.packageName)（\(place)）修復失敗：\(reason)")
                 fixFailures[key] = reason
                 failedEnvironments.append(target.environment)
+            case .notStarted(let reason):
+                appendLog("套件 \(group.packageName)（\(place)）尚未修復：\(reason)")
+                fixFailures[key] = reason
+                retryableFixes.insert(key)
+                notStarted = true
             }
         }
         
-        if failedEnvironments.isEmpty {
+        let allFixed = failedEnvironments.isEmpty && !notStarted
+        if allFixed {
             self.actionProgress = 1.0
             self.actionStage = "修復完成！"
             self.completedPackageId = group.id
@@ -691,7 +706,7 @@ public final class AppViewModel: ObservableObject {
             await prepareRemediation(for: group, environment: env)
         }
         proposeBatch(keys: failedEnvironments.map { group.key(for: $0) })
-        return failedEnvironments.isEmpty
+        return allFixed
     }
     
     public func fixVulnerability(item: VulnerabilityItem) async {
@@ -717,7 +732,9 @@ public final class AppViewModel: ObservableObject {
             environment: item.environment
         )
         
-        if case .failed(let reason) = outcome {
+        switch outcome {
+        case .fixed: break
+        case .failed(let reason), .notStarted(let reason):
             appendLog("弱點 \(item.packageName) 修復失敗：\(reason)")
             self.fixFailures[item.id] = reason
             self.isActionRunning = false
@@ -754,6 +771,7 @@ public final class AppViewModel: ObservableObject {
         let jobs = groups.flatMap { group in group.fixTargets.map { (group, $0) } }
         var fixedCount = 0
         var failedCount = 0
+        var notStartedCount = 0
         var failedJobs: [(PackageVulnerabilityGroup, PythonEnvironmentRef?)] = []
         for (index, job) in jobs.enumerated() {
             let (group, target) = job
@@ -765,6 +783,7 @@ public final class AppViewModel: ObservableObject {
                 appendLog("略過 \(group.packageName)（\(place)）：無法自動修復。")
                 continue
             }
+            clearFixResult(key)
             appendLog("修復套件 \(group.packageName)（\(place)）：\(target.command)")
             
             let outcome = await executeFix(
@@ -776,17 +795,21 @@ public final class AppViewModel: ObservableObject {
             )
             switch outcome {
             case .fixed:
-                fixFailures[key] = nil
                 fixedCount += 1
             case .failed(let reason):
                 fixFailures[key] = reason
                 failedCount += 1
                 failedJobs.append((group, target.environment))
                 appendLog("套件 \(group.packageName)（\(place)）修復失敗：\(reason)")
+            case .notStarted(let reason):
+                fixFailures[key] = reason
+                retryableFixes.insert(key)
+                notStartedCount += 1
+                appendLog("套件 \(group.packageName)（\(place)）尚未修復：\(reason)")
             }
         }
         
-        appendLog("批次修復結束：成功 \(fixedCount) 項，失敗 \(failedCount) 項。")
+        appendLog("批次修復結束：成功 \(fixedCount) 項，失敗 \(failedCount) 項" + (notStartedCount > 0 ? "，尚未執行 \(notStartedCount) 項。" : "。"))
         self.actionProgress = 1.0
         self.actionStage = "批次修復結束，正在分析替代做法..."
         self.isFixingAllVulnerabilities = false

@@ -167,7 +167,7 @@ func severityText(_ s: VulnerabilitySeverity) -> String {
 func commandAudit() async -> Int32 {
     let env = await loadEnvironment()
     let result = await auditGroups(env)
-    let incompleteNote = "有 \(result.failed) 個套件查詢 OSV 失敗，結果不完整，請確認網路後重試。"
+    let incompleteNote = "有 \(result.failed) 項查詢失敗（套件清單或 OSV），結果不完整，請稍後重試；持續發生請檢查網路與 Python／npm。"
     if options.json {
         if options.report {
             printJSON(AuditReport(items: ReportBuilder.auditItems(result.groups), hiddenCount: result.hidden, failedLookups: result.failed))
@@ -203,7 +203,7 @@ func commandFix() async -> Int32 {
     let result = await auditGroups(env)
     guard !result.groups.isEmpty else {
         if result.failed > 0 {
-            print(yellow("無法確認是否有弱點：") + "有 \(result.failed) 個套件查詢 OSV 失敗，請確認網路後重試。")
+            print(yellow("無法確認是否有弱點：") + "有 \(result.failed) 項查詢失敗（套件清單或 OSV），請稍後重試；持續發生請檢查網路與 Python／npm。")
             return 3
         }
         print(green("沒有需要修復的項目。"))
@@ -215,6 +215,7 @@ func commandFix() async -> Int32 {
     let preview = options.dryRun || !options.yes
     var failed: [(group: PackageVulnerabilityGroup, env: PythonEnvironmentRef?, reason: String)] = []
     var fixedCount = 0
+    var notStarted = 0
     
     for group in result.groups {
         for target in group.fixTargets {
@@ -240,6 +241,9 @@ func commandFix() async -> Int32 {
             case .failed(let reason):
                 failed.append((group, target.environment, reason))
                 print("    " + red("無法直接修復：") + reason)
+            case .notStarted(let reason):
+                notStarted += 1
+                print("    " + yellow("尚未修復：") + reason)
             }
         }
     }
@@ -248,14 +252,17 @@ func commandFix() async -> Int32 {
         if !options.dryRun { print(dim("確認後加上 --yes 執行：devkeeper-cli fix --yes")) }
         return options.dryRun ? 0 : 2
     }
-    print(bold("\n直接更新：成功 \(fixedCount) 項，失敗 \(failed.count) 項"))
+    print(bold("\n直接更新：成功 \(fixedCount) 項，失敗 \(failed.count) 項" + (notStarted > 0 ? "，尚未執行 \(notStarted) 項" : "")))
     if let url = FixHistory.defaultURL { print(dim("更新前後的版本已記錄在 \(url.path)")) }
-    guard !failed.isEmpty else { return 0 }
+    // A partial audit may have missed something, so "everything fixed" is not the whole story.
+    if result.failed > 0 { print(yellow("注意：") + "有 \(result.failed) 項查詢失敗（套件清單或 OSV），可能還有沒列出的弱點。") }
+    let doneCode: Int32 = result.failed > 0 ? 3 : 0
+    guard !failed.isEmpty else { return notStarted > 0 ? 2 : doneCode }
     
     // Alternative fixes for what could not be upgraded in place.
     var plans: [RemediationPlan] = []
     var seen = Set<String>()
-    var unresolved = 0
+    var unresolved = notStarted
     for item in failed {
         guard let envRef = item.env, envRef.kind == .interpreter,
               let interpreter = env.interpreters.first(where: { $0.path == envRef.pythonPath }) else { unresolved += 1; continue }
@@ -272,7 +279,7 @@ func commandFix() async -> Int32 {
             print(yellow("  \(item.group.packageName)：") + why)
         }
     }
-    guard !plans.isEmpty else { return unresolved > 0 ? 2 : 0 }
+    guard !plans.isEmpty else { return unresolved > 0 ? 2 : doneCode }
     
     print(bold("\n替代修復（可處理其餘項目）："))
     for plan in plans {
@@ -303,7 +310,7 @@ func commandFix() async -> Int32 {
             print("    " + red("失敗：") + reason)
         }
     }
-    return (planFailures + unresolved) > 0 ? 2 : 0
+    return (planFailures + unresolved) > 0 ? 2 : doneCode
 }
 
 func commandServe() async -> Int32 {
