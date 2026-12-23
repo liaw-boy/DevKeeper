@@ -85,10 +85,11 @@ public final class ShellExecutor: @unchecked Sendable {
                     // shortcut: only the shell itself is signalled; a grandchild holding the pipe keeps the
                     // reader thread below blocked until it exits, but the caller is released right away.
                     DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                        guard process.isRunning else { return }
-                        process.terminate()
+                        // Before the guard: the shell may be gone while a background child still holds the pipe.
                         continuation.resume(throwing: NSError(domain: "ShellExecutor", code: -1, userInfo: [
                             NSLocalizedDescriptionKey: "指令逾時（\(Int(timeout)) 秒）已中止：\(command)"]))
+                        guard process.isRunning else { return }
+                        process.terminate()
                         DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
                             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
                         }
@@ -105,6 +106,9 @@ public final class ShellExecutor: @unchecked Sendable {
                     errorGroup.wait()
                     let errorData = errorBox.data
                     process.waitUntilExit()
+                    // The timeout closure keeps the process and its pipes alive until the deadline.
+                    try? outputPipe.fileHandleForReading.close()
+                    try? errorPipe.fileHandleForReading.close()
                     
                     let stdoutStr = String(data: outputData, encoding: .utf8) ?? ""
                     let stderrStr = String(data: errorData, encoding: .utf8) ?? ""

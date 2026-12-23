@@ -122,18 +122,19 @@ public final class PythonEnvironmentService: Sendable {
     }
     
     /// Same as `installedPackages`, but leaves out packages bundled inside Xcode / Command Line Tools.
-    public func installedPackagesExcludingOSManaged(pythonPath: String) async -> [(name: String, version: String)] {
+    /// nil when the list could not be read, so an audit does not mistake a failure for "no packages".
+    public func installedPackagesExcludingOSManaged(pythonPath: String) async -> [(name: String, version: String)]? {
         let q = InputValidator.shellQuoted(pythonPath)
         guard let out = try? await ShellExecutor.shared.run(command: "\(q) -m pip list -v --format=json 2>/dev/null"),
-              let items = decode(out) else { return [] }
+              let items = decode(out) else { return nil }
         return items.filter { !Self.isOSManagedLocation($0.location) }.map { ($0.name, $0.version) }
     }
     
-    /// Packages inside a uv tool environment (these venvs do not ship pip).
-    public func uvToolPackages(pythonPath: String) async -> [(name: String, version: String)] {
+    /// Packages inside a uv tool environment (these venvs do not ship pip). nil when the list could not be read.
+    public func uvToolPackages(pythonPath: String) async -> [(name: String, version: String)]? {
         let q = InputValidator.shellQuoted(pythonPath)
         guard let out = try? await ShellExecutor.shared.run(command: "uv pip list --python \(q) --format=json 2>/dev/null"),
-              let items = decode(out) else { return [] }
+              let items = decode(out) else { return nil }
         return items.map { ($0.name, $0.version) }
     }
     

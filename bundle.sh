@@ -20,8 +20,8 @@ swift scripts/generate_icon.swift "$ICONSET"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$(dirname "$ICONSET")"
 
-VERSION="1.4.0"
-BUILD="2026.10.29"
+VERSION="1.4.1"
+BUILD="2026.12.23"
 
 echo "3. 正在寫入 Info.plist 系統設定 (v$VERSION)..."
 cat > "$APP/Contents/Info.plist" <<EOF

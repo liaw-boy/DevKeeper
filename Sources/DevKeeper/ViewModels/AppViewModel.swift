@@ -353,7 +353,7 @@ public final class AppViewModel: ObservableObject {
         self.isAuditingSecurity = false
         
         if outcome.failed > 0 {
-            appendLog("全面安全稽核未完成：\(outcome.failed) / \(outcome.checked) 個套件查詢 OSV 失敗，結果不完整。")
+            appendLog("全面安全稽核未完成：\(outcome.failed) / \(outcome.checked) 項查詢失敗（套件清單或 OSV），結果不完整。")
         } else if !vulnerabilities.isEmpty {
             appendLog("全面安全稽核完成：偵測到 \(vulnerabilities.count) 個已知安全性弱點 (CVE/GHSA)！")
         } else {

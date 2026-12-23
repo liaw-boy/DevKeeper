@@ -53,6 +53,20 @@ final class AuditOutcomeTests: XCTestCase {
         XCTAssertEqual(result.items.first?.cveId, "CVE-2099-0001")
     }
     
+    func testUnreadablePackageListIsAFailureNotACleanResult() async {
+        let packages = await PythonEnvironmentService.shared.installedPackagesExcludingOSManaged(pythonPath: "/nonexistent/python3")
+        XCTAssertNil(packages)
+        let outcome = await AuditEngine.auditList(packages, ecosystem: "PyPI", environment: nil)
+        XCTAssertFalse(outcome.isComplete)
+    }
+    
+    func testFailedDependencyCheckIsNotNoConflicts() async {
+        let failed = await DependencyCheck.run("exit 1")
+        XCTAssertNil(failed)
+        let clean = await DependencyCheck.run("echo 'No broken requirements found.'")
+        XCTAssertEqual(clean, [])
+    }
+    
     func testOutcomeMergeAddsCountsAndCompletenessFollowsFailures() {
         var outcome = AuditOutcome(checked: 3, failed: 0)
         XCTAssertTrue(outcome.isComplete)

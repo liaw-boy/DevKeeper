@@ -105,8 +105,10 @@ public enum AuditEngine {
         return PythonDependencyGraph.baseTooling.contains(PythonDependencyGraph.normalize(v.packageName))
     }
     
-    /// Audits packages against OSV with a small amount of concurrency.
-    static func auditList(_ packages: [(name: String, version: String)], ecosystem: String, environment: PythonEnvironmentRef?) async -> AuditOutcome {
+    /// Audits packages against OSV with a small amount of concurrency. A nil list (it could not be read)
+    /// counts as one failed lookup.
+    static func auditList(_ packages: [(name: String, version: String)]?, ecosystem: String, environment: PythonEnvironmentRef?) async -> AuditOutcome {
+        guard let packages else { return AuditOutcome(checked: 1, failed: 1) }
         var outcome = AuditOutcome()
         let batchSize = 8
         var index = 0
@@ -157,7 +159,14 @@ public enum FixEngine {
         }
         let previous = await installedVersion(packageName: packageName, ecosystem: ecosystem, environment: environment)
         let checkCommand = DependencyCheck.command(ecosystem: ecosystem, environment: environment)
-        let conflictsBefore = checkCommand == nil ? [] : await DependencyCheck.run(checkCommand!)
+        var conflictsBefore: Set<String> = []
+        if let checkCommand {
+            // Without the "before" state, old conflicts would look new and trigger a wrong rollback.
+            guard let before = await DependencyCheck.run(checkCommand) else {
+                return .failed("無法檢查目前的套件相依狀態（逾時或執行失敗），尚未做任何變更，請稍後再試。")
+            }
+            conflictsBefore = before
+        }
         
         var collected = ""
         for await chunk in ShellExecutor.shared.stream(command: command) {
@@ -186,8 +195,16 @@ public enum FixEngine {
         var result = "failed"
         let outcome: FixOutcome
         
-        if let checkCommand, let previous, let now = installed, now != previous,
-           case let introduced = DependencyCheck.newConflicts(after: await DependencyCheck.run(checkCommand), before: conflictsBefore), !introduced.isEmpty {
+        var introduced: Set<String> = []
+        if let checkCommand, let previous, let now = installed, now != previous {
+            if let after = await DependencyCheck.run(checkCommand) {
+                introduced = DependencyCheck.newConflicts(after: after, before: conflictsBefore)
+            } else {
+                await notice("更新後無法確認是否與其他套件衝突（檢查逾時或失敗），請手動執行：\(checkCommand)")
+            }
+        }
+        
+        if let previous, let now = installed, !introduced.isEmpty {
             // The upgrade broke another package's version requirement: put the old version back.
             let list = introduced.sorted().map { "• \($0)" }.joined(separator: "\n")
             let rollback = FixCommandBuilder.command(packageName: packageName, ecosystem: ecosystem, targetVersion: previous,
@@ -234,7 +251,7 @@ public enum FixEngine {
         let eco = ecosystem.lowercased()
         if let environment, environment.kind == .uvTool {
             let packages = await PythonEnvironmentService.shared.uvToolPackages(pythonPath: environment.pythonPath)
-            return packages.first { PythonDependencyGraph.normalize($0.name) == PythonDependencyGraph.normalize(name) }?.version
+            return packages?.first { PythonDependencyGraph.normalize($0.name) == PythonDependencyGraph.normalize(name) }?.version
         }
         if eco.contains("pypi") || eco.contains("pip") || eco.contains("python") {
             let python = environment.map { InputValidator.shellQuoted($0.pythonPath) } ?? PythonRuntime.executable
@@ -291,8 +308,9 @@ public enum DependencyCheck {
         return after.filter { !known.contains(key($0)) }
     }
     
-    static func run(_ command: String) async -> Set<String> {
-        conflicts(in: (try? await ShellExecutor.shared.run(command: command)) ?? "")
+    /// nil when the check itself could not run (e.g. it timed out), which is not the same as "no conflicts".
+    static func run(_ command: String) async -> Set<String>? {
+        (try? await ShellExecutor.shared.run(command: command)).map { conflicts(in: $0) }
     }
 }
 
