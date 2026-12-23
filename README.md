@@ -146,7 +146,7 @@ devkeeper-cli fix --yes
 | `0` | 沒有待處理項目 |
 | `1` | `audit` 發現弱點（即使同時有部分查詢失敗），或 `serve` 無法啟動 |
 | `2` | `fix` 後仍有無法修復的項目，或沒加 `--yes` 而有待修復的項目 |
-| `3` | 有部分查詢失敗、結果不完整，而且 `audit` 沒有發現弱點，或 `fix` 沒有剩下待處理的項目 |
+| `3` | 有部分查詢失敗、結果不完整：`audit` 沒有發現弱點，或 `fix` 沒有剩下待處理的項目時 |
 | `64` | 指令或參數錯誤 |
 
 > **`fix --yes` 會真的更新、搬移或移除套件。** Python 套件會升到「最低的安全版本」（`==`），不會一路升到最新版；例外是 pip 找不到可安裝的安全版本時（例如它不支援目前的 Python），會改用 `pip install --upgrade` 裝這個 Python 可用的最新版。更新前後各跑一次 `pip check`（uv 環境用 `uv pip check`），如果更新讓其他套件的版本限制不成立，會自動還原為原本的版本，並列出是哪個套件的限制。每次修復的前後版本都記錄在 `~/Library/Application Support/DevKeeper/fix-history.jsonl`（Linux 為 `~/.local/share/DevKeeper/`）。
