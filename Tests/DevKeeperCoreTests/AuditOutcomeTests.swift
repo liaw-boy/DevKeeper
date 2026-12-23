@@ -63,8 +63,34 @@ final class AuditOutcomeTests: XCTestCase {
     func testFailedDependencyCheckIsNotNoConflicts() async {
         let failed = await DependencyCheck.run("exit 1")
         XCTAssertNil(failed)
+        let crashed = await DependencyCheck.run("echo 'Traceback (most recent call last):'; exit 1")
+        XCTAssertNil(crashed)
+        let unsupported = await DependencyCheck.run("echo 'demo 1.0 is not supported on this platform'; exit 1")
+        XCTAssertEqual(unsupported, [])
+        let conflict = await DependencyCheck.run("echo 'demo 1.0 requires other, which is not installed.'; exit 1")
+        XCTAssertEqual(conflict?.count, 1)
         let clean = await DependencyCheck.run("echo 'No broken requirements found.'")
         XCTAssertEqual(clean, [])
+    }
+    
+    func testUnavailableDependencyCheckStopsBeforeRunningTheUpgrade() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let python = dir.appendingPathComponent("python3").path
+        // Answers `pip show`, but `pip check` dies without a word.
+        try "#!/bin/sh\n[ \"$3\" = show ] && echo 'Version: 1.0' && exit 0\nexit 1\n".write(toFile: python, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: python)
+        let marker = dir.appendingPathComponent("upgraded").path
+        
+        let outcome = await FixEngine.execute(
+            command: "touch '\(marker)'", packageName: "demo", ecosystem: "PyPI", targetVersion: "2.0",
+            environment: PythonEnvironmentRef(kind: .interpreter, pythonPath: python, label: "demo"),
+            interpreters: [PythonInterpreter(path: python, version: "3.12.1", source: .homebrew, isExternallyManaged: false, hasPip: true)],
+            output: { _ in }, notice: { _ in }
+        )
+        guard case .notStarted = outcome else { return XCTFail("expected notStarted, got \(outcome)") }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker))
     }
     
     func testOutcomeMergeAddsCountsAndCompletenessFollowsFailures() {

@@ -293,7 +293,7 @@ class MainWindow(QMainWindow):
         _fill(self.audit_table, rows, colors)
         self.cards["vuln"].setText(str(len(audit.items)) + ("＋" if audit.incomplete else ""))
         if audit.incomplete:
-            self.audit_banner.setText("部分套件查詢失敗，結果不完整；沒有列出的不代表沒有弱點。請檢查網路後重新整理。")
+            self.audit_banner.setText("部分查詢失敗（套件清單或 OSV），結果不完整；沒有列出的不代表沒有弱點。請稍後重新整理。")
             self.audit_banner.show()
         else:
             self.audit_banner.hide()
