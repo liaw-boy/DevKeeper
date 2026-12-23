@@ -6,6 +6,8 @@
 
 一個畫面管理 npm、pip、Homebrew、本機資料庫與 AI CLI 工具，並找出已知的安全弱點。
 
+*Manage npm, pip, Homebrew, local databases and AI CLI tools in one place, and find known vulnerabilities. macOS app, Linux viewer and CLI; the interface is in Traditional Chinese.*
+
 [![CI](https://github.com/liaw-boy/DevKeeper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/liaw-boy/DevKeeper/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/liaw-boy/DevKeeper)](https://github.com/liaw-boy/DevKeeper/releases/latest)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B%20%7C%20Linux-lightgrey)
@@ -21,6 +23,7 @@
 | 平台 | 內容 | 方式 |
 |---|---|---|
 | macOS 14+ | 圖形應用程式 | Homebrew 或下載 dmg |
+| Linux x86_64 | 圖形檢視程式（唯讀） | 下載 AppImage |
 | macOS / Linux | 命令列版 `devkeeper-cli` 與網頁介面 | 預編譯檔、Homebrew 或原始碼 |
 
 ### macOS 應用程式
@@ -32,13 +35,25 @@ brew install --cask devkeeper
 
 也可以到 [Releases](https://github.com/liaw-boy/DevKeeper/releases/latest) 下載 `DevKeeper.dmg`，拖曳到「應用程式」。
 
-> **第一次開啟會被 macOS 擋下。** 應用程式為 ad-hoc 簽署、未經 Apple 公證。先開啟一次，再到「系統設定 > 隱私權與安全性」按「仍要打開」。
+> **第一次開啟會被 macOS 擋下。** 應用程式為 ad-hoc 簽署、未經 Apple 公證。macOS 15 以上先開啟一次，再到「系統設定 > 隱私權與安全性」按「仍要打開」；macOS 14 在 App 上按右鍵 >「打開」。
 
 自行打包：
 
 ```bash
 ./bundle.sh        # 產生 DevKeeper.app 與 DevKeeper.dmg
 ```
+
+### Linux 圖形檢視程式
+
+```bash
+curl -LO https://github.com/liaw-boy/DevKeeper/releases/latest/download/DevKeeper-x86_64.AppImage
+curl -LO https://github.com/liaw-boy/DevKeeper/releases/latest/download/DevKeeper-x86_64.AppImage.sha256
+sha256sum -c DevKeeper-x86_64.AppImage.sha256
+chmod +x DevKeeper-x86_64.AppImage
+./DevKeeper-x86_64.AppImage
+```
+
+可以查看總覽、Python、npm、pip 與安全稽核，不會更新或移除任何東西；要修復請用命令列版。說明見 [`linux-gui/README.md`](linux-gui/README.md)。
 
 ### 命令列版（Linux 與 macOS）
 
@@ -132,19 +147,11 @@ devkeeper-cli fix --yes
 
 需要自動化時加上 `--json`；稽核專案目錄用 `--projects 路徑`（也可用環境變數 `DEVKEEPER_PROJECTS`）。不加 `--yes` 時只會列出計畫就結束（結束代碼 2；`--dry-run` 同樣只預覽，結束代碼 0），加上 `--yes` 才會執行更新、搬移或移除。
 
-### 網頁介面
-
-1. 執行 `devkeeper-cli serve`。
-2. 把終端機印出的網址（含 `?token=…`）貼到瀏覽器。
-3. 三個分頁：**概覽**（各類套件的待更新清單）、**Python 環境**（偵測到的直譯器與支援期限）、**安全稽核**（弱點清單與修復指令）。「重新整理」會重新掃描，結果會快取 10 秒。
-4. 在遠端伺服器上用時，先在本機執行 `ssh -L 8765:127.0.0.1:8765 user@server`，再開網址。
-5. 修復不會在網頁上執行；複製頁面上的指令，或回終端機用 `devkeeper-cli fix`。
-
 ### 常見問題
 
 | 狀況 | 處理 |
 |---|---|
-| macOS 說「無法打開 DevKeeper」 | 應用程式未公證。先開啟一次，再到「系統設定 > 隱私權與安全性」按「仍要打開」。 |
+| macOS 說「無法打開 DevKeeper」 | 應用程式未公證，處理方式見[安裝](#安裝)。 |
 | `serve` 說連接埠被占用 | 換一個埠：`devkeeper-cli serve --port 9000`；`--port 0` 會自動挑一個空的。 |
 | 網頁顯示「驗證失敗」 | 金鑰每次啟動都會變，請用最新印出的網址重新開啟。 |
 | `audit` 沒找到任何 Python | 確認 `python3` 在 PATH 中，且有安裝 pip。 |
@@ -172,16 +179,11 @@ devkeeper-cli fix --yes
 | Formulae 工具 | 自動執行 `brew autoremove`，清掉不再需要的相依項目。 |
 | npm / Python | 從全域路徑與符號連結中移除。 |
 
-### 介面
-
-- 遵循 macOS Human Interface Guidelines，介面沒有 Emoji，圖示全部使用 SF Symbols。
-- 使用自訂的固定強調色與元件，規範見 `DESIGN.md`。
-
 ---
 
 ## 命令列版與網頁介面
 
-SwiftUI 應用程式只能在 macOS 執行。Linux 與其他環境使用 `devkeeper-cli`，圖形介面是它內建的本機網頁。
+`devkeeper-cli` 在 macOS 與 Linux 都能用，並內建一個本機網頁，適合沒有桌面環境的伺服器。
 
 | 指令 | 作用 |
 |---|---|
@@ -200,7 +202,7 @@ SwiftUI 應用程式只能在 macOS 執行。Linux 與其他環境使用 `devkee
 devkeeper-cli serve
 ```
 
-指令會印出一組含一次性金鑰的網址，例如 `http://127.0.0.1:8765/?token=…`，用瀏覽器開啟即可查看概覽、Python 環境與安全稽核。
+指令會印出一組含一次性金鑰的網址，例如 `http://127.0.0.1:8765/?token=…`，用瀏覽器開啟即可查看概覽、Python 環境與安全稽核。「重新整理」會重新掃描，結果會快取 10 秒。
 
 - 只監聽 `127.0.0.1`，**唯讀**，不會修改系統；需要修復請用 `devkeeper-cli fix`。
 - 金鑰每次啟動重新產生；沒有金鑰、金鑰錯誤或 Host 不是本機的請求一律拒絕。
@@ -253,3 +255,7 @@ swift run devkeeper-cli serve        # 執行網頁介面
 ```
 
 專案分成三個 target：`DevKeeperCore`（只依賴 Foundation 的共用邏輯）、`devkeeper-cli`（命令列版）、`DevKeeper`（SwiftUI 應用程式，只在 macOS 編譯）。CI 在 macOS 與 Linux（Swift 5.10、6.0）上執行編譯、測試與 CLI 煙霧測試。
+
+## 授權
+
+尚未選定授權條款。
