@@ -65,7 +65,7 @@ public struct SettingsView: View {
                         DKDivider()
                         toggleRow(
                             title: "監聽安裝目錄變更",
-                            subtitle: "監看 Applications、Homebrew 與全域 node_modules，變更後約 2 秒自動重新整理",
+                            subtitle: "監看 Homebrew 與其全域 npm 套件、~/.local/bin 和 ~/Applications，變更後約 2 秒自動重新整理",
                             isOn: $enableFSEvents
                         )
                         DKDivider()
@@ -79,7 +79,7 @@ public struct SettingsView: View {
                     section("安全稽核") {
                         toggleRow(
                             title: "用 Google OSV 比對已知弱點",
-                            subtitle: "檢查已安裝的 npm 與 Python 套件是否有公開的弱點紀錄（CVE、GHSA）",
+                            subtitle: "掃描時自動比對公開弱點（CVE、GHSA）；關閉後，只有手動稽核、修復或還原已忽略項目時才會連線",
                             isOn: $enableSecurityAudit
                         )
                         .onChange(of: enableSecurityAudit) { _, enabled in
