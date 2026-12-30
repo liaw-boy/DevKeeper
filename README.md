@@ -1,18 +1,20 @@
 <div align="center">
 
+<img src="docs/images/icon.png" alt="DevKeeper 圖示" width="112">
+
 # DevKeeper
 
 **開發者套件管理與安全弱點稽核**
 
 一個畫面管理 npm、pip、Homebrew、本機資料庫與 AI CLI 工具，並找出已知的安全弱點。
 
-*Manage npm, pip, Homebrew, local databases and AI CLI tools in one place, and find known vulnerabilities. macOS app, Linux viewer and CLI; the interface is in Traditional Chinese.*
+**[下載 DevKeeper.dmg](https://github.com/liaw-boy/DevKeeper/releases/latest/download/DevKeeper.dmg)** · [English](README.en.md)
 
 [![CI](https://github.com/liaw-boy/DevKeeper/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/liaw-boy/DevKeeper/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/liaw-boy/DevKeeper)](https://github.com/liaw-boy/DevKeeper/releases/latest)
 ![Platform](https://img.shields.io/badge/platform-macOS%2014%2B%20%7C%20Linux-lightgrey)
 
-[安裝](#安裝) · [快速上手](#快速上手) · [功能](#功能) · [命令列版與網頁介面](#命令列版與網頁介面) · [Python 稽核與修復](#python-環境稽核與修復) · [隱私與網路](#隱私與網路)
+[安裝](#安裝) · [快速上手](#快速上手) · [功能](#功能) · [命令列版與網頁介面](#命令列版與網頁介面) · [Python 稽核與修復](#python-環境稽核與修復) · [更新與回到舊版](#更新與回到舊版) · [隱私與網路](#隱私與網路) · [已知限制](#已知限制)
 
 <img src="docs/images/overview.png" alt="DevKeeper 的「總覽」頁：上方是安全弱點提醒與各類套件的數量，下方是待更新清單，每列有目前版本、新版本與更新按鈕" width="820">
 
@@ -26,7 +28,7 @@
 
 | 平台 | 內容 | 方式 |
 |---|---|---|
-| macOS 14+ | 圖形應用程式 | Homebrew 或下載 dmg |
+| macOS 14+（Apple 晶片） | 圖形應用程式 | Homebrew 或下載 dmg |
 | Linux x86_64 | 圖形檢視程式（唯讀） | 下載 AppImage |
 | macOS / Linux | 命令列版 `devkeeper-cli` 與網頁介面 | 預編譯檔、Homebrew 或原始碼 |
 
@@ -146,7 +148,7 @@ devkeeper-cli fix --yes
 | `0` | 沒有待處理項目 |
 | `1` | `audit` 發現弱點（即使同時有部分查詢失敗），或 `serve` 無法啟動 |
 | `2` | `fix` 後仍有無法修復的項目，或沒加 `--yes` 而有待修復的項目 |
-| `3` | 有部分查詢失敗、結果不完整：`audit` 沒有發現弱點，或 `fix` 沒有剩下待處理的項目時 |
+| `3` | 有部分查詢失敗、結果不完整：`audit` 沒有發現弱點，或 `fix` 沒有找到可修復的弱點時 |
 | `64` | 指令或參數錯誤 |
 
 > **`fix --yes` 會真的更新、搬移或移除套件。** Python 套件會升到「最低的安全版本」（`==`），不會一路升到最新版；例外是 pip 找不到可安裝的安全版本時（例如它不支援目前的 Python），會改用 `pip install --upgrade` 裝這個 Python 可用的最新版。更新前後各跑一次 `pip check`（uv 環境用 `uv pip check`），如果更新讓其他套件的版本限制不成立，會自動還原為原本的版本，並列出是哪個套件的限制。每次修復的前後版本都記錄在 `~/Library/Application Support/DevKeeper/fix-history.jsonl`（Linux 為 `~/.local/share/DevKeeper/`）。
@@ -253,6 +255,22 @@ DevKeeper 的處理方式：
 
 ---
 
+## 更新與回到舊版
+
+DevKeeper 會查詢自己有沒有新版本，但只通知，不會自動下載或安裝。每一版改了什麼寫在 [Releases](https://github.com/liaw-boy/DevKeeper/releases)。
+
+| 安裝方式 | 更新 |
+|---|---|
+| dmg | 下載新的 `DevKeeper.dmg`，拖進「應用程式」並選「取代」 |
+| Homebrew | `brew update && brew upgrade --cask devkeeper`（命令列版用 `brew upgrade devkeeper-cli`） |
+| AppImage、預編譯檔 | 重新下載並照[安裝](#安裝)的步驟驗證 |
+
+想回到舊版，到 [Releases](https://github.com/liaw-boy/DevKeeper/releases) 選該版本，下載它的檔案蓋過現在的版本。macOS 第一次開啟時要再允許一次。Homebrew 只提供最新版，要用舊版請先 `brew uninstall --cask devkeeper`，再從 Releases 安裝。
+
+想還原的是套件而不是 DevKeeper 時，`fix-history.jsonl` 有每次 Python 修復前後的版本，見[命令列版](#命令列版)的說明。
+
+---
+
 ## 隱私與網路
 
 DevKeeper 沒有自己的伺服器，也不蒐集使用資料。它會連到這些地方：
@@ -264,6 +282,15 @@ DevKeeper 沒有自己的伺服器，也不蒐集使用資料。它會連到這�
 | `api.github.com` | 查詢 GitHub 上的版本，包括 DevKeeper 本身的新版本 |
 
 安裝、更新與移除是執行你電腦上的 `brew`、`npm`、`pip`、`uv`，它們會連到各自的來源。「AI 工具」裡有些項目的官方安裝方式是下載並執行遠端腳本，執行前會先請你確認。
+
+---
+
+## 已知限制
+
+- macOS 版沒有經過 Apple 公證，只提供 Apple 晶片版本；Intel Mac 需要自行編譯。
+- Linux 圖形檢視程式只在 CI 的無畫面環境測過，還沒有在真正的 Linux 桌面上驗證。
+- Linux 系統套件只支援 apt；Linux 預編譯檔只有 x86_64，需要 glibc 2.35 以上（Ubuntu 22.04 起）。
+- 介面只有繁體中文。
 
 ---
 
@@ -280,4 +307,4 @@ swift run devkeeper-cli serve        # 執行網頁介面
 
 ## 授權
 
-目前沒有附上授權條款。
+目前沒有附上授權條款，作者尚未選定。
